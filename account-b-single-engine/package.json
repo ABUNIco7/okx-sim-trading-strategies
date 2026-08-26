@@ -1,0 +1,14 @@
+{
+  "name": "solana-arb-scanner",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "透明、只读、simulation-first 的 Solana 套利机会扫描器，仅使用 Jupiter 官方公开行情 API，不依赖任何未知本地服务，私钥绝不硬编码。",
+  "scripts": {
+    "start": "node index.js",
+    "scan": "node index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
