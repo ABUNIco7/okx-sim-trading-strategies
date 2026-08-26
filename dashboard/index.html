@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OKX 模拟盘 · 三项目作战室</title>
+<style>
+:root {
+  --bg: #03040a;
+  --bg2: #080a12;
+  --card: #0d101c;
+  --card2: #111526;
+  --border: #1b2033;
+  --border-glow: rgba(43, 90, 255, 0.28);
+  --txt: #e8eaf2;
+  --dim: #5d6580;
+  --up: #f6465d;
+  --down: #2ebd85;
+  --accent: #f0b90b;
+  --ev: #f0b90b;
+  --us: #2d7dfa;
+  --sol: #14f195;
+  --neon-up: #ff2a6d;
+  --neon-down: #00ff9d;
+  --neon-blue: #00d4ff;
+  --neon-yellow: #ffd600;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font-family: 'JetBrains Mono','SF Mono','Consolas','Microsoft YaHei',monospace;
+  font-size: 11px;
+  overflow-x: hidden;
+}
+::selection { background: rgba(240,185,11,.22); color: #fff; }
+
+/* Magic UI Aurora + GridPattern（纯 CSS 复刻）：网格细线 + 缓慢漂移的极光光斑 */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(circle at 18% -6%, rgba(0,212,255,.10), transparent 46%),
+    radial-gradient(circle at 84% 8%, rgba(45,125,250,.09), transparent 42%),
+    radial-gradient(circle at 68% 104%, rgba(255,42,109,.07), transparent 48%),
+    linear-gradient(rgba(255,255,255,.017) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.017) 1px, transparent 1px),
+    var(--bg);
+  background-size: auto, auto, auto, 46px 46px, 46px 46px, auto;
+  animation: aurora 40s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  0%   { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  100% { background-position: 3% 2%, -2% 4%, 2% -3%, 0 0, 0 0, 0 0; }
+}
+/* Magic UI Particles（纯 Canvas，JS 初始化）：全局数据粒子层 */
+#bgParticles {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: -1; pointer-events: none;
+}
+
+/* ---- 顶部状态条 ---- */
+.topbar {
+  display: grid;
+  grid-template-columns: 220px 1fr 210px;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, rgba(13,16,28,.92), rgba(8,10,18,.85));
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 22px rgba(0,0,0,.5);
+}
+/* Magic UI TextShimmer（纯 CSS 复刻）：品牌金色流光 */
+.brand { font-size: 13px; font-weight: 800; letter-spacing: .6px; }
+.brand-txt {
+  background: linear-gradient(100deg, #f0b90b 25%, #ffe9a3 48%, #f0b90b 70%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: brandShine 6s linear infinite;
+  filter: drop-shadow(0 0 12px rgba(240,185,11,.35));
+}
+@keyframes brandShine { 0%{background-position:220% 0} 100%{background-position:-220% 0} }
+.brand small {
+  display: block; font-size: 8px; color: var(--dim); font-weight: 500;
+  letter-spacing: 1.2px; text-transform: uppercase;
+}
+.marquee {
+  display: flex; align-items: center;
+  overflow: hidden; white-space: nowrap;
+  mask-image: linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 5%, black 95%, transparent);
+}
+.marquee-inner { display: inline-flex; gap: 26px; animation: marqueeX 22s linear infinite; }
+.marquee:hover .marquee-inner { animation-play-state: paused; }
+@keyframes marqueeX { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+.mitem { display: inline-flex; align-items: baseline; gap: 6px; }
+.mitem .mlab { color: var(--dim); font-size: 9px; text-transform: uppercase; letter-spacing: .6px; }
+.mitem .mval { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px rgba(255,255,255,.06); }
+.top-status { text-align: right; font-size: 9px; color: var(--dim); letter-spacing: .5px; }
+.top-status b { color: var(--txt); font-weight: 600; }
+.live-dot {
+  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--neon-down); box-shadow: 0 0 6px var(--neon-down);
+  margin-right: 5px; animation: pulse 1.4s infinite;
+}
+.live-dot.sim { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ---- 行情条 ---- */
+.ticker-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 14px 6px;
+}
+.ticker-title { font-size: 10px; color: var(--dim); font-weight: 700; letter-spacing: .8px; text-transform: uppercase; }
+.ticker-head .sub { font-size: 9px; color: var(--dim); }
+.ticker-wrap {
+  position: relative; overflow: hidden;
+  margin: 0 14px 12px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: linear-gradient(180deg, rgba(13,16,28,.9), rgba(17,21,38,.7));
+  box-shadow: inset 0 0 18px rgba(0,0,0,.5), 0 2px 10px rgba(0,0,0,.25);
+}
+.ticker-wrap::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 36px;
+  background: linear-gradient(90deg, transparent, var(--card)); pointer-events: none; }
+.ticker { display: flex; gap: 0; width: max-content; animation: tickerSlide 55s linear infinite; }
+.ticker-wrap:hover .ticker { animation-play-state: paused; }
+@keyframes tickerSlide { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+.tchip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 12px; border-right: 1px solid var(--border); white-space: nowrap;
+}
+.tchip .tsym { font-size: 10px; font-weight: 800; letter-spacing: .5px; color: var(--txt); }
+.tchip .tprice { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums;
+  transition: color .2s; min-width: 70px; text-align: right; }
+.tchip .tchg { font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 46px; text-align: right; }
+.tchip .tarrow { font-size: 8px; }
+.tchip .tspark { width: 42px; height: 16px; display: block; }
+.tchip.bump { animation: bump .45s ease; }
+@keyframes bump { 0%{background:rgba(240,185,11,.2)} 100%{background:transparent} }
+
+/* Magic UI BorderBeam（纯 CSS 复刻）：卡片边框上流动的光束 */
+@property --beam-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.mod::before, .summary-card::after, .col::before {
+  content: '';
+  position: absolute; inset: 0; border-radius: inherit; padding: 1.3px;
+  background: conic-gradient(from var(--beam-angle),
+      transparent 0%, var(--beam-a, rgba(0,212,255,.05)) 10%,
+      var(--beam-b, rgba(0,212,255,.95)) 22%, transparent 34%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: beamSpin var(--beam-dur, 6s) linear infinite;
+  pointer-events: none; z-index: 4;
+}
+@keyframes beamSpin { to { --beam-angle: 360deg; } }
+
+/* ---- Hero 双模块：决策蜡烛 + 热力矩阵 ---- */
+.hero {
+  display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px;
+  height: 200px; margin: 0 14px 12px;
+}
+.mod {
+  position: relative; border: 1px solid var(--border); border-radius: 9px;
+  background: radial-gradient(circle at 50% 60%, rgba(0,212,255,.05), transparent 60%), var(--card);
+  overflow: hidden;
+  box-shadow: 0 0 26px rgba(0,212,255,.06), inset 0 0 34px rgba(0,0,0,.5);
+  --beam-dur: 7s;
+  --beam-a: rgba(0,212,255,.06); --beam-b: rgba(0,212,255,.9);
+}
+.mod-head {
+  position: absolute; top: 7px; left: 11px; right: 11px; z-index: 2;
+  display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+}
+.mod-title { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--dim); text-transform: uppercase; }
+.mod-sub { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: #00d4ff; text-shadow: 0 0 12px rgba(0,212,255,.35); }
+#decisionCandles { width: 100%; height: 100%; display: block; }
+#heatParticles { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.heat {
+  position: absolute; inset: 0; z-index: 1; padding: 32px 10px 10px;
+  display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: 7px;
+}
+.heat-cell {
+  position: relative; border-radius: 7px; padding: 8px 7px; display: flex; flex-direction: column;
+  justify-content: center; overflow: hidden; transition: transform .18s, box-shadow .18s; cursor: default;
+  border: 1px solid rgba(255,255,255,.05);
+}
+.heat-cell:hover { transform: scale(1.06); z-index: 3; box-shadow: 0 8px 26px rgba(0,0,0,.5), inset 0 0 22px rgba(255,255,255,.06); }
+.heat-coin { font-size: 13px; font-weight: 900; letter-spacing: .6px; }
+.heat-chg { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px currentColor; }
+.heat-conf { margin-top: 6px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+.heat-conf > i { display: block; height: 100%; background: linear-gradient(90deg, #00d4ff, #0af); box-shadow: 0 0 8px rgba(0,212,255,.6); }
+.heat-conf-lab { font-size: 8px; color: rgba(255,255,255,.65); margin-top: 3px; }
+
+/* ---- 三列主布局 ---- */
+.main {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  padding: 0 14px 12px;
+}
+@media (max-width: 1100px) { .main { grid-template-columns: 1fr; } }
+.col-stack {
+  display: flex; flex-direction: column; gap: 10px;
+  min-width: 0;
+}
+
+/* ---- 权益卡 ---- */
+.summary-card {
+  position: relative; background: linear-gradient(180deg, rgba(17,21,38,.6), rgba(13,16,28,.95)); border: 1px solid var(--border);
+  border-radius: 9px; padding: 11px; overflow: hidden;
+  box-shadow: 0 4px 18px rgba(0,0,0,.4);
+  --beam-dur: 6s;
+}
+.summary-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  box-shadow: 0 0 10px currentColor;
+}
+.summary-card.ev::before { background: var(--ev); }
+.summary-card.us::before { background: var(--us); }
+.summary-card.sol::before { background: var(--sol); }
+.summary-card.ev { border-color: rgba(240,185,11,.28); --beam-a: rgba(240,185,11,.06); --beam-b: rgba(240,185,11,.9); }
+.summary-card.us { border-color: rgba(45,125,250,.28); --beam-a: rgba(45,125,250,.06); --beam-b: rgba(45,125,250,.9); }
+.summary-card.sol { border-color: rgba(20,241,149,.28); --beam-a: rgba(20,241,149,.06); --beam-b: rgba(20,241,149,.9); }
+.sc-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+.sc-name { font-size: 12px; font-weight: 800; letter-spacing: .5px; }
+.sc-sub { font-size: 8px; color: var(--dim); text-transform: uppercase; letter-spacing: .8px; }
+.sc-big {
+  font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px rgba(255,255,255,.1);
+  margin-bottom: 4px;
+}
+.sc-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 7px; }
+.sc-cell { background: rgba(17,21,38,.7); border-radius: 6px; padding: 6px 7px; border: 1px solid var(--border); }
+.sc-cell .sclab { font-size: 8px; color: var(--dim); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 2px; }
+.sc-cell .scval { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sc-spark { width: 100%; height: 26px; margin-top: 7px; display: block; }
+.err-line { color: var(--up); font-size: 9px; margin-top: 6px; }
+
+/* ---- 明细面板 ---- */
+.col {
+  position: relative; background: linear-gradient(180deg, rgba(17,21,38,.55), rgba(13,16,28,.92));
+  border: 1px solid var(--border); border-radius: 9px;
+  overflow: hidden; flex: 1 1 auto; display: flex; flex-direction: column;
+  box-shadow: 0 4px 16px rgba(0,0,0,.35);
+  --beam-dur: 8s;
+}
+.col.ev { --beam-a: rgba(240,185,11,.05); --beam-b: rgba(240,185,11,.75); }
+.col.us { --beam-a: rgba(45,125,250,.05); --beam-b: rgba(45,125,250,.75); }
+.col.sol { --beam-a: rgba(20,241,149,.05); --beam-b: rgba(20,241,149,.75); }
+.col h2 {
+  font-size: 10px; padding: 9px 11px; border-bottom: 1px solid var(--border);
+  background: rgba(17,21,38,.7); letter-spacing: .8px; text-transform: uppercase;
+  display: flex; justify-content: space-between; align-items: center; flex: 0 0 auto;
+}
+.col.ev h2 { color: var(--ev); text-shadow: 0 0 8px rgba(240,185,11,.25); }
+.col.us h2 { color: var(--us); text-shadow: 0 0 8px rgba(45,125,250,.25); }
+.col.sol h2 { color: var(--sol); text-shadow: 0 0 8px rgba(20,241,149,.25); }
+.col h2 .err { color: var(--up); font-size: 9px; font-weight: 500; }
+.ai-btn { position: relative; overflow: hidden; background: rgba(240,185,11,.16); color: var(--ev);
+  border: 1px solid rgba(240,185,11,.4); border-radius: 4px; font-size: 9px; font-weight: 700; padding: 2px 9px; cursor: pointer; }
+.ai-btn:hover { background: rgba(240,185,11,.3); }
+.ai-btn:active { transform: scale(.96); }
+/* Magic UI Shine（纯 CSS 复刻）：按钮扫光 */
+.ai-btn::after {
+  content: ''; position: absolute; top: 0; left: -70%; width: 45%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent);
+  transform: skewX(-20deg); animation: btnShine 3s ease-in-out infinite;
+}
+@keyframes btnShine { 0%{left:-70%} 60%{left:140%} 100%{left:140%} }
+.ai-ts { color: var(--dim); font-size: 9px; font-weight: 400; margin-left: 6px; }
+.col .body { flex: 1 1 auto; overflow: auto; }
+.col .body::-webkit-scrollbar { width: 6px; height: 6px; }
+.col .body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.col .body::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 4px 7px; text-align: right; border-bottom: 1px solid var(--border); font-size: 10px; }
+th { color: var(--dim); font-weight: 600; font-size: 8px; text-transform: uppercase; letter-spacing: .4px; }
+td.l, th.l { text-align: left; }
+.badge { padding: 1px 5px; border-radius: 3px; font-size: 8px; font-weight: 700; }
+.b-open, .b-add, .b-trade { background: rgba(246,70,93,.18); color: var(--up); }
+.b-reduce, .b-close, .b-skip { background: rgba(46,189,133,.18); color: var(--down); }
+.b-hold { background: rgba(93,101,128,.18); color: var(--dim); }
+.pos-empty { padding: 16px; text-align: center; color: var(--dim); font-size: 11px; line-height: 1.6; }
+.dec-row { padding: 5px 9px; border-bottom: 1px solid var(--border); font-size: 10px; line-height: 1.4; }
+.bar { width: 30px; height: 3px; background: var(--border); border-radius: 2px;
+  display: inline-block; vertical-align: middle; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); }
+
+/* ---- 页脚 ---- */
+.footer { color: var(--dim); font-size: 9px; text-align: center; padding: 6px 14px 12px; letter-spacing: .4px; }
+
+/* ---- 动画 ---- */
+.flash-up { animation: flashUp .9s ease; }
+.flash-down { animation: flashDown .9s ease; }
+@keyframes flashUp { 0%{background:rgba(246,70,93,.22)} 100%{background:transparent} }
+@keyframes flashDown { 0%{background:rgba(46,189,133,.22)} 100%{background:transparent} }
+
+/* 尊重系统“减少动态效果”设置 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="bgParticles"></canvas>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-txt">OKX 模拟盘</span>
+    <small>三项目作战室 · OKX SIM</small>
+  </div>
+  <div class="marquee" id="marquee">
+    <div class="marquee-inner" id="marqueeInner"></div>
+  </div>
+  <div class="top-status" id="topStatus">
+    <span class="live-dot" id="liveDot"></span><b id="connText">连接中</b><br>
+    <span id="clock">--:--:--</span>
+  </div>
+</div>
+
+<div class="ticker-head">
+  <span class="ticker-title">实时行情 · 我们的篮子</span>
+  <span class="sub" id="tcoins">（跟随持仓币种）</span>
+</div>
+<div class="ticker-wrap"><div class="ticker" id="tickerStrip"></div></div>
+
+<div class="hero">
+  <div class="mod">
+    <div class="mod-head">
+      <span class="mod-title">决策蜡烛引擎</span>
+      <span class="mod-sub" id="dcLast">BTC-USDT-SWAP · 1H</span>
+    </div>
+    <canvas id="decisionCandles"></canvas>
+  </div>
+  <div class="mod">
+    <div class="mod-head">
+      <span class="mod-title">市场热力矩阵</span>
+      <span class="mod-sub" id="hmTime">—</span>
+    </div>
+    <canvas id="heatParticles"></canvas>
+    <div class="heat" id="heatMatrix"></div>
+  </div>
+</div>
+
+<div class="main" id="mainGrid"></div>
+
+<div class="footer" id="footer"></div>
+
+<script>
+const ORIGIN = location.protocol + '//' + location.host;
+const UP='#f6465d', DOWN='#2ebd85';
+const prev = {};
+const eqHist = {ev:[], us_stock:[], sol_arb:[]};
+const EQMAX = 60;
+let lastTs = Date.now();
+let lastState = null;
+
+function fmt(v,d=2){ if(v==null||v==='')return '-'; return Number(v).toLocaleString('en-US',
+  {minimumFractionDigits:d,maximumFractionDigits:d}); }
+function esc(s){ if(s==null)return ''; return String(s).replace(/[<>&]/g,
+  c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
+function trunc(s,n){ s=esc(s); return s.length>n?s.slice(0,n)+'...':s; }
+
+function fl(key, val){
+  if(prev[key]!==undefined && Math.abs((prev[key]||0)-(val||0))>1e-9){
+    return val>prev[key]?'flash-up':'flash-down';
+  }
+  return '';
+}
+
+const CLS = {ev:'ev', us_stock:'us', sol_arb:'sol'};
+const NAMES = {ev:'EV 加密', us_stock:'美股多空 A', sol_arb:'美股多空 B'};
+const SUBS = {ev:'trend + AI 盯盘', us_stock:'EMA 双引擎 + AI 观察', sol_arb:'DeepSeek 单引擎 · 3x'};
+
+function renderColumn(a) {
+  const cls = CLS[a.id] || '';
+  const uplCls = a.total_upl >= 0 ? 'up' : 'down';
+  const eqF = fl('eq_'+a.id, a.equity);
+  const uplChanged = prev['upl_'+a.id] !== undefined && Math.abs((prev['upl_'+a.id]||0)-(a.total_upl||0))>1e-9;
+  const uplF = uplChanged ? (a.total_upl >= 0 ? 'flash-up' : 'flash-down') : '';
+  const errHtml = a.error ? `<div class="err-line">! ${esc(a.error)}</div>` : '';
+
+  // 权益卡
+  let html = `<div class="summary-card ${cls} ${eqF}">
+    <div class="sc-head">
+      <div>
+        <div class="sc-name">${esc(NAMES[a.id] || a.name)}</div>
+        <div class="sc-sub">${esc(SUBS[a.id] || a.subtitle)}</div>
+      </div>
+    </div>
+    <div class="sc-big"><span class="anum" id="eq-${a.id}">${fmt(a.equity)}</span> <span style="font-size:10px;color:var(--dim)">USDT</span></div>
+    <canvas class="sc-spark" id="eqspark-${a.id}"></canvas>
+    <div class="sc-row">
+      <div class="sc-cell"><div class="sclab">未实现盈亏</div><div class="scval ${uplCls} ${uplF}">${(a.total_upl>=0?'+':'')}${fmt(a.total_upl)}</div></div>
+      <div class="sc-cell"><div class="sclab">持仓数</div><div class="scval">${a.positions.length}</div></div>
+      <div class="sc-cell"><div class="sclab">可用</div><div class="scval">${fmt(a.avail)}</div></div>
+    </div>
+    ${errHtml}
+  </div>`;
+
+  // 持仓/交易表
+  html += `<div class="col ${cls}">
+    <h2>持仓明细 ${a.error?`<span class="err">! ${esc(a.error.slice(0,35))}</span>`:''}</h2>
+    <div class="body">
+    <table>
+      <thead><tr>
+        <th class="l">合约</th><th class="l">方向</th><th>数量</th><th>均价</th>
+        <th>标记价</th><th>名义</th><th>盈亏</th><th>盈亏%</th><th>杠杆</th>
+      </tr></thead><tbody>`;
+    if (!a.positions.length) {
+      html += `<tr><td colspan="9" class="pos-empty">无持仓</td></tr>`;
+    } else {
+      a.positions.forEach(p => {
+        const sideCls = p.side === 'long' ? 'up' : 'down';
+        const uplCls = p.upl >= 0 ? 'up' : 'down';
+        html += `<tr>
+          <td class="l"><b>${esc(p.inst)}</b></td>
+          <td class="l"><span class="${sideCls}">${p.side==='long'?'多':'空'}</span></td>
+          <td>${fmt(p.pos,4)}</td>
+          <td>${fmt(p.avgPx,4)}</td>
+          <td>${fmt(p.markPx,4)}</td>
+          <td>${fmt(p.notional,0)}</td>
+          <td class="${uplCls}">${(p.upl>=0?'+':'')}${fmt(p.upl,4)}</td>
+          <td class="${uplCls}">${(p.uplPct>=0?'+':'')}${fmt(p.uplPct,2)}%</td>
+          <td>${esc(p.lever)}x</td>
+        </tr>`;
+      });
+    }
+    html += `</tbody></table>`;
+  html += `</div></div>`;
+
+  // AI 决策 / 说明
+  if (a.id === 'ev') {
+    html += `<div class="col ${cls}">
+      <h2>AI 决策 <button class="ai-btn" onclick="refreshEvAi(false)">实时分析</button>
+        <span class="ai-ts" id="evAiTs"></span></h2>
+      <div class="body" id="evAiBody">`;
+    const ai = window._evAi;
+    if (ai && ai.ok && ai.decisions && ai.decisions.length) {
+      if (ai.ts) html += `<div class="pos-empty" style="text-align:left;padding:2px 0">更新于 ${esc(ai.ts)}${ai.cooldown?'（冷却中，显示上次）':''}</div>`;
+      ai.decisions.forEach(d => {
+        const action = (d.action || 'hold').toLowerCase();
+        let badgeCls = 'b-hold';
+        if (action === 'open' || action === 'add') badgeCls = 'b-open';
+        else if (action === 'reduce' || action === 'close') badgeCls = 'b-reduce';
+        const cn = {open:'开仓',add:'加仓',reduce:'减仓',close:'平仓',hold:'持有'}[action] || action;
+        const dir = d.direction === 'short' ? '空' : '多';
+        const dirCls = d.direction === 'short' ? 'down' : 'up';
+        const conf = d.confidence || 0;
+        const t = (d.ts || '').replace('T',' ').slice(5,19);
+        html += `<div class="dec-row">
+          <span class="dim">${esc(t)}</span>
+          <b>${esc(d.symbol||'-')}</b>
+          <span class="badge ${badgeCls}">${cn}</span>
+          <span class="${dirCls}">${dir}</span>
+          <span class="bar"><i style="width:${conf}%"></i></span> ${conf}
+          <div class="dim" style="margin-top:2px">${trunc(d.reason||'',80)}</div>
+        </div>`;
+      });
+    } else if (ai && ai.cooldown) {
+      html += `<div class="pos-empty">冷却中（60秒内只能手动一次），显示上次结果</div>`;
+    } else {
+      html += `<div class="pos-empty">AI 决策加载中… 点「实时分析」立即获取</div>`;
+    }
+    html += `</div></div>`;
+  } else if (!a.decisions.length) {
+    html += `<div class="col ${cls}"><h2>AI 决策</h2><div class="body"><div class="pos-empty">暂无 AI 决策</div></div></div>`;
+  } else {
+    html += `<div class="col ${cls}"><h2>AI 决策</h2><div class="body">`;
+    a.decisions.forEach(d => {
+      const action = (d.action || 'hold').toLowerCase();
+      let badgeCls = 'b-hold';
+      if (action === 'open' || action === 'add') badgeCls = 'b-open';
+      else if (action === 'reduce' || action === 'close') badgeCls = 'b-reduce';
+      const cn = {open:'开仓',add:'加仓',reduce:'减仓',close:'平仓',hold:'持有'}[action] || action;
+      const dir = d.direction === 'short' ? '空' : '多';
+      const dirCls = d.direction === 'short' ? 'down' : 'up';
+      const conf = d.confidence || 0;
+      const t = (d.ts || '').replace('T',' ').slice(5,19);
+      html += `<div class="dec-row">
+        <span class="dim">${esc(t)}</span>
+        <b>${esc(d.symbol||'-')}</b>
+        <span class="badge ${badgeCls}">${cn}</span>
+        <span class="${dirCls}">${dir}</span>
+        <span class="bar"><i style="width:${conf}%"></i></span> ${conf}
+        <div class="dim" style="margin-top:2px">${trunc(d.reason||'',80)}</div>
+      </div>`;
+    });
+  }
+  html += `</div></div>`;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'col-stack';
+  wrap.innerHTML = html;
+  return wrap;
+}
+
+function render(s) {
+  lastTs = Date.now();
+  const main = document.getElementById('mainGrid');
+  main.innerHTML = '';
+  s.accounts.forEach(a => {
+    main.appendChild(renderColumn(a));
+    const h = eqHist[a.id]; h.push(a.equity); if (h.length > EQMAX) h.shift();
+    const el = document.getElementById('eq-'+a.id);
+    const from = prev['eq_'+a.id] !== undefined ? prev['eq_'+a.id] : a.equity;
+    rollNum(el, from, a.equity, 700);
+    const dir = prev['eq_'+a.id] !== undefined
+      ? (a.equity > prev['eq_'+a.id] ? 1 : (a.equity < prev['eq_'+a.id] ? -1 : 0)) : 0;
+    el.style.color = dir > 0 ? 'var(--up)' : dir < 0 ? 'var(--down)' : 'var(--txt)';
+    drawEqSpark(a.id, h);
+  });
+  renderMarquee(s.accounts);
+  renderHeatmap();
+  s.accounts.forEach(a => {
+    prev['eq_'+a.id] = a.equity;
+    prev['upl_'+a.id] = a.total_upl;
+  });
+  syncTicker(s.ticker_coins || []);
+  lastState = s;
+  tickFooter(s);
+}
+
+function tickFooter(s) {
+  const ago = Math.floor((Date.now()-lastTs)/1000);
+  let errs = s.accounts.filter(a => a.error).map(a => a.name+': '+a.error);
+  document.getElementById('footer').innerHTML =
+    `最后更新 <b>${s.ts}</b> · ${ago}s 前 · ` +
+    (errs.length ? `<span style="color:var(--up)">! ${esc(errs.join('; ').slice(0,120))}</span>`
+                 : '<span style="color:var(--down)">三项目数据正常</span>') +
+    ` · 每 5s 拉取`;
+}
+
+function renderMarquee(accounts) {
+  const totalEq = accounts.reduce((sum,a)=>sum+(a.equity||0),0);
+  const totalUpl = accounts.reduce((sum,a)=>sum+(a.total_upl||0),0);
+  const totalPos = accounts.reduce((sum,a)=>sum+(a.positions?a.positions.length:0),0);
+  const items = [
+    {lab:'组合权益', val: fmt(totalEq), color: 'var(--txt)'},
+    {lab:'组合盈亏', val: (totalUpl>=0?'+':'')+fmt(totalUpl), color: totalUpl>=0?'var(--up)':'var(--down)'},
+    {lab:'总持仓', val: totalPos, color: 'var(--accent)'},
+    {lab:'EV 权益', val: fmt(accounts[0].equity), color: 'var(--ev)'},
+    {lab:'美股A权益', val: fmt(accounts[1].equity), color: 'var(--us)'},
+    {lab:'美股B权益', val: fmt(accounts[2].equity), color: 'var(--sol)'},
+  ];
+  const inner = items.map(it =>
+    `<span class="mitem"><span class="mlab">${it.lab}</span><span class="mval" style="color:${it.color}">${it.val}</span></span>`
+  ).join('');
+  document.getElementById('marqueeInner').innerHTML = inner + inner;
+  prev['_totalEq'] = totalEq; prev['_totalUpl'] = totalUpl;
+}
+
+/* ============ 顶部行情条 ============ */
+const priceMap = {};
+let lastTickerCoins = [];
+let tickerWs = null, tickerSim = null, tickerSub = '';
+
+function chipHtml(c, suf) {
+  return `<div class="tchip" id="chip-${c}${suf}">
+      <span class="tsym">${c}</span>
+      <span class="tprice" id="px-${c}${suf}">—</span>
+      <span class="tarrow" id="ar-${c}${suf}"></span>
+      <span class="tchg" id="ch-${c}${suf}">—</span>
+      <canvas class="tspark" id="sp-${c}${suf}" width="42" height="16"></canvas>
+    </div>`;
+}
+function buildTicker(coins) {
+  document.getElementById('tcoins').textContent = '（' + coins.length + ' 币 · EV 持仓）';
+  const strip = document.getElementById('tickerStrip');
+  const one = coins.map(c => chipHtml(c, '')).join('');
+  const two = coins.map(c => chipHtml(c, '2')).join('');
+  strip.innerHTML = one + two;
+  coins.forEach(c => { if (!priceMap[c]) priceMap[c] = { price: 0, prev: 0, chg: 0, spark: [] }; });
+  Object.keys(priceMap).forEach(c => { if (!coins.includes(c)) delete priceMap[c]; });
+  buildHeatmap(coins);
+}
+function tickerSubStr(coins) { return coins.map(c => c.toLowerCase() + 'usdt@ticker').join('/'); }
+
+function setTickerStatus(sim, txt) {
+  const dot = document.getElementById('liveDot');
+  const st = document.getElementById('connText');
+  if (dot) dot.className = 'live-dot' + (sim ? ' sim' : '');
+  if (st) st.textContent = txt;
+}
+function connectTicker(coins) {
+  if (tickerSim) { clearInterval(tickerSim); tickerSim = null; }
+  if (tickerWs) { try { tickerWs.close(); } catch(e){} tickerWs = null; }
+  const sub = tickerSubStr(coins);
+  tickerSub = sub;
+  let ws;
+  try { ws = new WebSocket('wss://stream.binance.com:9443/stream?streams=' + sub); }
+  catch(e) { startTickerSim(coins); return; }
+  tickerWs = ws;
+  ws.onopen = () => setTickerStatus(false, 'Binance 实时');
+  ws.onmessage = (ev) => {
+    try {
+      const m = JSON.parse(ev.data); const d = m.data || {};
+      const coin = (m.stream || '').split('usdt')[0].toUpperCase();
+      if (!coin || !priceMap[coin]) return;
+      const px = parseFloat(d.c), chg = parseFloat(d.P);
+      if (!isNaN(px)) updateChip(coin, px, isNaN(chg) ? priceMap[coin].chg : chg);
+    } catch(e) {}
+  };
+  ws.onerror = () => startTickerSim(coins);
+  ws.onclose = () => { if (tickerSub === sub) startTickerSim(coins); };
+}
+function startTickerSim(coins) {
+  if (tickerSim) clearInterval(tickerSim);
+  setTickerStatus(true, '模拟模式');
+  coins.forEach(c => { if (!priceMap[c].price) priceMap[c].price = 0.5 + Math.random()*5; });
+  tickerSim = setInterval(() => {
+    coins.forEach(c => {
+      const pm = priceMap[c];
+      const np = Math.max(0.0001, pm.price + (Math.random()-0.5)*(pm.price*0.004+0.0001));
+      const chg = Math.max(-15, Math.min(15, pm.chg + (Math.random()-0.5)*0.6));
+      updateChip(c, np, chg);
+    });
+  }, 1200);
+}
+function updateChip(coin, px, chg) {
+  const pm = priceMap[coin];
+  pm.prev = pm.price; pm.price = px; pm.chg = chg;
+  pm.spark.push(px); if (pm.spark.length > 40) pm.spark.shift();
+  const up = px >= pm.prev, chgUp = chg >= 0;
+  ['', '2'].forEach(suf => {
+    const pxEl = document.getElementById('px-' + coin + suf);
+    const chEl = document.getElementById('ch-' + coin + suf);
+    const arEl = document.getElementById('ar-' + coin + suf);
+    const chip = document.getElementById('chip-' + coin + suf);
+    if (!pxEl) return;
+    pxEl.textContent = fmt(px, px < 1 ? 4 : 2);
+    pxEl.style.color = up ? 'var(--up)' : 'var(--down)';
+    chEl.textContent = (chgUp ? '+' : '') + chg.toFixed(2) + '%';
+    chEl.style.color = chgUp ? 'var(--up)' : 'var(--down)';
+    arEl.textContent = chgUp ? '▲' : '▼';
+    arEl.style.color = chgUp ? 'var(--up)' : 'var(--down)';
+    if (chip) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+  });
+  drawTinySpark(coin);
+}
+function drawTinySpark(coin) {
+  ['', '2'].forEach(suf => {
+    const cv = document.getElementById('sp-' + coin + suf);
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const arr = priceMap[coin].spark;
+    ctx.clearRect(0,0,cv.width,cv.height);
+    if (arr.length < 2) return;
+    const min = Math.min(...arr), max = Math.max(...arr), rng = (max-min) || 1;
+    const up = arr[arr.length-1] >= arr[0];
+    ctx.strokeStyle = up ? '#f6465d' : '#2ebd85'; ctx.lineWidth = 1.5; ctx.beginPath();
+    arr.forEach((v,i) => {
+      const x = i/(arr.length-1)*cv.width;
+      const y = cv.height - (v-min)/rng*(cv.height-4) - 2;
+      i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+    });
+    ctx.stroke();
+  });
+}
+function syncTicker(coins) {
+  if (coins.join(',') !== lastTickerCoins.join(',')) {
+    lastTickerCoins = coins.slice();
+    buildTicker(coins);
+    connectTicker(coins);
+  }
+}
+
+/* ============ 数字滚动动画 ============ */
+function rollNum(el, from, to, dur) {
+  if (!el) return;
+  const t0 = performance.now();
+  function step(t) {
+    let k = Math.min(1, (t - t0) / dur); k = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(from + (to - from) * k);
+    if (k < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+function drawEqSpark(id, hist) {
+  const cv = document.getElementById('eqspark-' + id);
+  if (!cv || hist.length < 2) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width = cv.clientWidth || 240, H = cv.height = 24;
+  ctx.clearRect(0,0,W,H);
+  const min = Math.min(...hist), max = Math.max(...hist), rng = (max-min) || 1;
+  const up = hist[hist.length-1] >= hist[0];
+  ctx.strokeStyle = up ? '#f6465d' : '#2ebd85'; ctx.lineWidth = 1.6; ctx.beginPath();
+  hist.forEach((v,i) => {
+    const x = i/(hist.length-1)*W;
+    const y = H - (v-min)/rng*(H-6) - 3;
+    i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+  });
+  ctx.stroke();
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  ctx.fillStyle = up ? 'rgba(246,70,93,.10)' : 'rgba(46,189,133,.10)'; ctx.fill();
+}
+
+/* ============ Hero 双模块：决策蜡烛引擎 + 市场热力矩阵 ============ */
+let _candles = [];
+let _aiDec = [];
+let _heatData = [];
+
+function fmtAxis(v){ return v>=1000 ? (v/1000).toFixed(1)+'k' : v.toFixed(0); }
+
+function drawCandles() {
+  const cv = document.getElementById('decisionCandles'); if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const DPR = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W,H);
+  const data = _candles;
+  if (!data || data.length < 2) {
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.font = '12px sans-serif';
+    ctx.fillText('加载 K 线中…', 14, 24); return;
+  }
+  const padL = 6, padR = 50, padT = 24, padB = 16;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  let lo = Infinity, hi = -Infinity;
+  data.forEach(d => { lo = Math.min(lo, d.l); hi = Math.max(hi, d.h); });
+  const rng = (hi - lo) || 1;
+  const x = i => padL + i/(data.length-1)*cw;
+  const y = p => padT + (hi - p)/rng*ch;
+  // 网格 + 价格轴
+  ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
+  ctx.font = '10px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.45)';
+  for (let g=0; g<=4; g++) {
+    const yy = padT + ch*g/4;
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL+cw, yy); ctx.stroke();
+    ctx.fillText(fmtAxis(hi - rng*g/4), padL + cw + 4, yy + 3);
+  }
+  // K 线
+  const bw = Math.max(1.5, cw/data.length*0.62);
+  data.forEach((d, i) => {
+    const up = d.c >= d.o; const col = up ? UP : DOWN;
+    ctx.strokeStyle = col; ctx.fillStyle = col;
+    const cx = x(i);
+    ctx.beginPath(); ctx.moveTo(cx, y(d.h)); ctx.lineTo(cx, y(d.l)); ctx.stroke();
+    const yo = y(d.o), yc = y(d.c); const top = Math.min(yo, yc); const hgt = Math.max(1, Math.abs(yc - yo));
+    ctx.fillRect(cx - bw/2, top, bw, hgt);
+  });
+  // AI 决策标记（开/加=红三角，减/平=绿三角）
+  if (_aiDec && _aiDec.length) {
+    const t0 = data[0].ts, t1 = data[data.length-1].ts;
+    _aiDec.forEach(d => {
+      if (d.ts < t0 || d.ts > t1) return;
+      const i = (d.ts - t0)/(t1 - t0)*(data.length-1);
+      const cx = x(i); const py = padT + 2;
+      const isAdd = /加|开/.test(d.action);
+      ctx.fillStyle = isAdd ? UP : DOWN;
+      ctx.beginPath(); ctx.moveTo(cx, py + 8); ctx.lineTo(cx - 4, py); ctx.lineTo(cx + 4, py); ctx.closePath(); ctx.fill();
+    });
+  }
+  // 最新价线 + 发光价格胶囊（Magic UI 风格高亮）
+  const last = data[data.length-1]; const ly = y(last.c);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,212,255,.55)'; ctx.shadowBlur = 6;
+  ctx.strokeStyle = 'rgba(0,212,255,.75)'; ctx.setLineDash([3,3]);
+  ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(padL+cw, ly); ctx.stroke(); ctx.setLineDash([]);
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#00d4ff';
+  const pillX = padL+cw, pillY = ly-7, pillW = padR-2, pillH = 14;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+  else ctx.rect(pillX, pillY, pillW, pillH);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#001018'; ctx.font = '10px sans-serif'; ctx.fillText(last.c.toFixed(2), pillX+3, ly+3);
+  ctx.restore();
+}
+
+function drawHeat() {
+  const wrap = document.getElementById('heatMatrix'); if (!wrap) return;
+  const data = _heatData && _heatData.length ? _heatData : [];
+  if (!data.length) {
+    wrap.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:rgba(255,255,255,.4);font-size:12px;align-self:center">加载行情中…</div>';
+    return;
+  }
+  const maxAbs = Math.max(0.005, ...data.map(d => Math.abs(d.chg || 0)));
+  wrap.innerHTML = data.map(d => {
+    const chg = d.chg || 0; const conf = d.conf || 0; const up = chg >= 0;
+    const intensity = Math.min(1, Math.abs(chg)/maxAbs);
+    const base = up ? [246,70,93] : [46,189,133];
+    const bg = `rgba(${base[0]},${base[1]},${base[2]},${0.12 + 0.5*intensity})`;
+    const chgStr = (up ? '+' : '') + (chg*100).toFixed(2) + '%';
+    return `<div class="heat-cell" style="background:${bg}">
+      <div class="heat-coin">${d.coin}</div>
+      <div class="heat-chg" style="color:${up ? UP : DOWN}">${chgStr}</div>
+      <div class="heat-conf"><i style="width:${Math.round(conf*100)}%"></i></div>
+      <div class="heat-conf-lab">AI 信心 ${Math.round(conf*100)}%</div>
+    </div>`;
+  }).join('');
+}
+
+/* renderHeatmap / buildHeatmap：兼容旧调用（热力数据由 refreshHeat 经 drawHeat 渲染） */
+function renderHeatmap() { drawHeat(); }
+function buildHeatmap(coins) { /* 热力矩阵数据来自 /api/heat（refreshHeat），此处无需处理 */ }
+
+async function loadCandles() {
+  try {
+    const r = await fetch(ORIGIN + '/api/candles?inst=BTC-USDT-SWAP&bar=1H&limit=60&' + Date.now());
+    const d = await r.json();
+    _candles = d.candles || [];
+    const r2 = await fetch(ORIGIN + '/api/ai_history?inst=BTC-USDT-SWAP&limit=20&' + Date.now());
+    const d2 = await r2.json();
+    _aiDec = d2.decisions || [];
+    const el = document.getElementById('dcLast');
+    if (el) el.textContent = 'BTC-USDT-SWAP · 1H · ' + (_candles.length ? ('$' + _candles[_candles.length-1].c.toFixed(2)) : '');
+    drawCandles();
+  } catch (e) { console.warn('loadCandles', e); }
+}
+window.addEventListener('resize', () => { drawCandles(); });
+
+async function refreshHeat() {
+  try {
+    const r = await fetch(ORIGIN + '/api/heat?' + Date.now());
+    const d = await r.json();
+    _heatData = d.coins || [];
+    const el = document.getElementById('hmTime');
+    if (el && d.ts) el.textContent = (d.ts || '').slice(11, 19);
+    drawHeat();
+  } catch (e) { console.warn('refreshHeat', e); }
+}
+
+/* ============ 时钟 ============ */
+setInterval(() => {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('zh-CN',{hour12:false});
+}, 1000);
+
+async function refresh() {
+  try {
+    const r = await fetch(ORIGIN + '/api/state?'+Date.now());
+    const s = await r.json();
+    render(s);
+  } catch(e) {
+    document.getElementById('footer').innerHTML =
+      `<span style="color:var(--up)">获取失败: ${esc(String(e))}</span>`;
+  }
+}
+refresh();
+setInterval(refresh, 5000);
+loadCandles();
+setInterval(loadCandles, 25000);
+refreshHeat();
+setInterval(refreshHeat, 25000);
+setInterval(() => { if(lastState) tickFooter(lastState); }, 1000);
+
+/* ============ EV 实时 AI 决策（直接调 DeepSeek，不依赖后台进程）============ */
+async function refreshEvAi(force) {
+  const tsEl = document.getElementById('evAiTs');
+  if (tsEl) tsEl.textContent = '分析中…';
+  try {
+    const r = await fetch(ORIGIN + '/api/ai_decision?acct=ev' + (force ? '&force=1' : '') + '&' + Date.now());
+    const d = await r.json();
+    window._evAi = d;
+    if (tsEl) tsEl.textContent = d.ok ? '' : '✗ ' + (d.error || '失败');
+  } catch (e) {
+    if (tsEl) tsEl.textContent = '✗ 网络错误';
+  }
+  // 重新渲染 EV 列（保留其他列状态）
+  try {
+    const r2 = await fetch(ORIGIN + '/api/state?' + Date.now());
+    const s = await r2.json();
+    render(s);
+  } catch (_) {}
+}
+// 首次加载即拉一次；之后每 15 分钟自动回拉（命中后端缓存，不重复烧 token）
+refreshEvAi(false);
+setInterval(() => refreshEvAi(false), 900000);
+
+/* ============ Magic UI Particles（纯 Canvas，零依赖）============ */
+function initParticles(canvas, opts) {
+  if (!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  const cfg = Object.assign({ count: 60, color: '120,160,255', link: 110, linkColor: '120,160,255', speed: .22, maxR: 1.5, maxLink: .22 }, opts);
+  let W = 0, H = 0, raf = 0, parts = [];
+  function resize() {
+    W = canvas.clientWidth || window.innerWidth;
+    H = canvas.clientHeight || window.innerHeight;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    parts = [];
+    for (let i = 0; i < cfg.count; i++) {
+      parts.push({
+        x: Math.random() * W, y: Math.random() * H,
+        vx: (Math.random() - .5) * cfg.speed, vy: (Math.random() - .5) * cfg.speed,
+        r: Math.random() * cfg.maxR + .35
+      });
+    }
+  }
+  function step() {
+    if (!document.hidden) {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > W) p.vx *= -1;
+        if (p.y < 0 || p.y > H) p.vy *= -1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.2832);
+        ctx.fillStyle = 'rgba(' + cfg.color + ',.5)'; ctx.fill();
+        for (let j = i + 1; j < parts.length; j++) {
+          const q = parts[j], dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
+          if (d2 < cfg.link * cfg.link) {
+            const a = (1 - Math.sqrt(d2) / cfg.link) * cfg.maxLink;
+            ctx.strokeStyle = 'rgba(' + cfg.linkColor + ',' + a + ')'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          }
+        }
+      }
+    }
+    raf = requestAnimationFrame(step);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  step();
+  return { stop() { cancelAnimationFrame(raf); } };
+}
+initParticles(document.getElementById('bgParticles'), { count: 55, color: '120,150,255', link: 120, linkColor: '90,120,255', speed: .2 });
+initParticles(document.getElementById('heatParticles'), { count: 26, color: '0,212,255', link: 70, linkColor: '0,212,255', speed: .12, maxLink: .16 });
+</script>
+</body>
+</html>

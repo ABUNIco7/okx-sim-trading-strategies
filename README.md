@@ -1,12 +1,58 @@
-# OKX 模拟盘 · 三套量化交易策略（开源 / 已脱敏）
+# OKX 模拟盘 · 量化策略 + 统一看板（开源 / 已脱敏）
 
-三套跑在 **OKX 模拟盘（Demo Trading）** 的永续合约量化策略，作为 **A/B 对照实验 + 加密趋势策略** 开源。
+一个跑在 **OKX 模拟盘（Demo Trading）** 的永续合约量化交易系统：**三套策略（A/B 对照 + 加密趋势）** 加上一个 **统一盯盘看板前端**。全部已脱敏开源，不含任何真实账户凭据。
 
-> ⚠️ **安全声明**：本仓库**不含任何真实账户凭据**。所有 API key / secret / passphrase / SiliconFlow key 均已脱敏为占位符（`YOUR_*`）。开源前经过全量反查，确认无任何明文密钥残留。使用前请填入你自己的 OKX 模拟盘 key（模拟盘即可，切勿用实盘）。
+> ⚠️ **安全声明**：本仓库**不含任何明文 API key / secret / passphrase / SiliconFlow key**。所有敏感信息均已替换为占位符（`YOUR_*`）。开源前经过全量反查确认无密钥残留。使用前请填入你自己的 OKX 模拟盘 key（模拟盘即可，切勿用实盘）。
 
 ---
 
-## 三策略一览（A/B 对照 + 加密）
+## 仓库内容
+
+| 模块 | 路径 | 说明 |
+|---|---|---|
+| 统一看板（前端） | [`dashboard/`](dashboard/) | 单页盯盘面板 HTML 视觉模板（零依赖，需配套后端） |
+| 账户A · 双引擎 | [`account-a-dual-engine/`](account-a-dual-engine/) | EMA 趋势执行 + AI 观察（AI 不下单） |
+| 账户B · 单引擎 | [`account-b-single-engine/`](account-b-single-engine/) | DeepSeek 直接决策并下单 |
+| EV · 加密策略 | [`ev-crypto-trend/`](ev-crypto-trend/) | 双均线趋势（ERC 风险平价）+ AI 实时盯盘 |
+
+---
+
+## 一、统一看板（前端视觉模板）
+
+`dashboard/index.html` 是一个用于观察 OKX 模拟盘账户的**单页盯盘面板前端 HTML 视觉模板**。
+
+> 本仓库仅含前端 HTML，完整可运行的后端（Python 拉取 OKX 持仓 + 提供 `/api/*` 数据接口）未开源。纯视觉优化可直接改 HTML；要联真实数据需自行实现后端。
+
+核心视觉结构：
+
+- **顶部 Hero 双模块**
+  - 左（较宽）：`BTC-USDT-SWAP 1H` 决策蜡烛引擎 —— K 线 + AI 历史决策点叠加（红三角=开多/加多，绿三角=减仓/平仓，hold 不画）
+  - 右：市场热力矩阵 —— 多币种按 24h 涨跌染色 + AI 信心条
+- **主体三列账户卡**：每列 = 权益摘要 + 持仓表 + AI 决策面板
+- 每 5 秒局部刷新（不整页刷新），**涨红跌绿**
+
+设计铁律（二次开发请遵守）：
+
+1. 涨 = 红、跌 = 绿（中国股票配色）。
+2. 暗色金融风，零第三方依赖（纯原生 JS + Canvas + CSS）。
+3. 数字跳变做闪高亮（涨红闪 / 跌绿闪）。
+4. 局部刷新，不整页 reload。
+
+前端期望的后端接口（`dashboard/` 仅模板，供自行实现）：
+
+| 端点 | 作用 |
+|---|---|
+| `GET /api/state` | 主数据：多账户持仓 + 权益 + AI 决策 |
+| `GET /api/candles?inst=&bar=1H&limit=60` | OKX 公共 K 线（蜡烛引擎用） |
+| `GET /api/ai_history?inst=&limit=20` | AI 历史决策点（叠加在 K 线上） |
+| `GET /api/heat` | 热力矩阵数据 |
+| `GET /api/ai_decision?acct=ev&force=1` | 触发/读取实时 AI 决策 |
+
+详见 [`dashboard/README.md`](dashboard/README.md)。
+
+---
+
+## 二、三套量化策略（A/B 对照 + 加密）
 
 | 策略 | 目录 | 引擎结构 | 标的 | 杠杆 | AI 角色 |
 |---|---|---|---|---|---|
@@ -15,47 +61,13 @@
 | **EV · 加密策略** | `ev-crypto-trend/` | 双均线趋势（ERC 风险平价）+ AI 实时盯盘 | 加密永续 7 币（BTC/ETH/SOL/BNB/XRP/DOGE/XAU） | 动态 | 决策 + 执行 |
 
 ### 为什么是 A/B 对照？
+
 账户 A 与账户 B **同源美股永续**，但采用两种不同的人机协作范式，用于对比效果：
+
 - **A（双引擎）**：规则引擎（EMA 趋势）负责实际下单，AI 只做观察、输出建议，**从不自动下单** → 验证「AI 辅助、规则执行」是否更稳。
 - **B（单引擎）**：DeepSeek 直接读取行情 + 持仓，输出多空决策并自动下单（TP 5% / SL 3% + 日内亏损闸 12%）→ 验证「AI 全权自主交易」的效果与风险。
 
 > 截至开源日，账户 A 已实跑 5 天、有真实账本；账户 B 为新接管的对照账户，样本较短。两者数据**不可互相套用**（独立模拟盘账户、权益规模不同）。
-
----
-
-## 目录结构
-
-```
-okx-sim-trading-strategies/
-├── account-a-dual-engine/     # 策略 A：双引擎（规则执行 + AI 观察）
-│   ├── ai_trader_agent.py      # EMA 趋势执行引擎（主）
-│   ├── ai_stock_monitor.py     # AI 观察引擎（输出建议，不下单）⚠️含脱敏占位符
-│   ├── okx_client.py           # OKX v5 客户端（HMAC 签名，读环境变量）
-│   ├── main.py / okx_dashboard.py / gen_dashboard.py
-│   ├── binance_usstock_perp.py # 信号 / 回测
-│   ├── configs/                # 各环境配置模板
-│   ├── okx_creds.example.json  # 凭据占位符模板
-│   └── README.md / README_CN.md
-├── account-b-single-engine/   # 策略 B：单引擎（DeepSeek 直接决策）
-│   ├── src/
-│   │   ├── usstock-monitor.js  # 主程序（轮询 + 下单）
-│   │   ├── ai-usstock.js       # DeepSeek 多空决策 ⚠️含脱敏占位符
-│   │   ├── okx.js              # OKX v5 客户端（零依赖，读 .env）
-│   │   ├── config.js / notify.js / executor.js / cycles.js / index.js
-│   ├── .env.example            # 环境变量占位符模板
-│   ├── roster.json             # 标的清单
-│   └── README.md
-└── ev-crypto-trend/            # 策略 C：加密趋势 + AI 盯盘
-    ├── ai_monitor.py           # AI 实时盯盘（K线→指标→DeepSeek→加减仓）⚠️含脱敏占位符
-    ├── okx_trader.py           # OKX 执行层（目标仓位→合约数→市价下单）
-    ├── paper_trader.py         # 策略逻辑库（趋势 / ERC 风险平价）
-    ├── perp_backtest.py / perp_config.py / bt_strategy.py / bt_config.py
-    ├── live_dashboard.py / signal_alert.py
-    ├── okx_instruments.json     # 合约信息（无密钥）
-    └── okx_config.example       # 凭据占位符模板
-```
-
-> ⚠️ 标记「含脱敏占位符」的文件：原硬编码的 SiliconFlow key 已替换为 `YOUR_SILICONFLOW_KEY_HERE`，运行时通过环境变量 `SILICONFLOW_KEY` 注入。
 
 ---
 
