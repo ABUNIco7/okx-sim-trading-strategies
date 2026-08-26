@@ -1,0 +1,32 @@
+# ===== 凭据 / 密钥（绝不可提交）=====
+okx_config
+okx_config.json
+okx_creds.json
+.env
+.env.*
+*.key
+agent_token.json
+
+# ===== 本地状态 / 日志 / 账本（含真实持仓，勿上传）=====
+*-state.json
+*-state.jsonl
+*-log.jsonl
+*_log.jsonl
+*.log
+nav_*.json
+positions_*.json
+paper_state*
+
+# ===== 依赖 / 虚拟环境 =====
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+.envrc
+
+# ===== 编辑器 / OS 杂项 =====
+.DS_Store
+.idea/
+.vscode/
+*.swp
